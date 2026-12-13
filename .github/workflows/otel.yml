@@ -1,4 +1,4 @@
-# GitHub Actions zamanlayıcısı (Otel Takip v1)
+# GitHub Actions zamanlayıcısı (Otel Takip v2)
 # Bu dosya panel tarafından depoda ".github/workflows/otel.yml" yoluna yüklenir.
 # Her 10 dakikada uyanır; asıl tarama sıklığı paneldeki "Kaç dakikada bir" ayarıyla belirlenir.
 name: Otel Takip

@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-OTEL TAKİP - BULUT TARAFI (v1)
+OTEL TAKİP - BULUT TARAFI (v2)
 ==============================
+v2: mesajda il, merkeze araba süresi ve Google Haritalar linki; panelde isimle / kriterle seçilen oteller.
+
 GitHub Actions üzerinde düzenli aralıklarla çalışır (PC kapalı olsa bile).
 Yapay zeka KULLANMAZ, tamamen ücretsiz kaynaklarla çalışır.
 
@@ -30,7 +32,7 @@ from urllib.parse import quote
 
 import requests
 
-SURUM = 1   # Panel bu sayıya bakarak buluttaki kodun güncel olup olmadığını anlar
+SURUM = 2   # Panel bu sayıya bakarak buluttaki kodun güncel olup olmadığını anlar
 
 # ---------------------------------------------------------------------------
 # DOSYA YOLLARI
@@ -336,18 +338,24 @@ def linkler(otel, giris, cikis, takip):
     if yaslar:
         booking += f"&group_children={len(yaslar)}" + "".join(f"&age={y}" for y in yaslar)
     google = f"https://www.google.com/travel/search?q={ad}"
+    # Google Haritalar: otelin yerini gösterir (ad + il ile arama)
+    harita = "https://www.google.com/maps/search/?api=1&query=" + quote(f"{otel['ad'] or ''} {otel.get('il') or ''}".strip())
     trip = otel.get("url") or f"https://www.tripadvisor.com.tr/Hotel_Review-{otel['anahtar']}-Reviews.html"
-    return booking, google, trip
+    return booking, google, trip, harita
 
 
 def secenek_metni(sira, otel, kayit, takip):
     """Bir otel fırsatının bildirim metni."""
     g, c = tarih_coz(kayit["giris"]), tarih_coz(kayit["cikis"])
-    booking, google, trip = linkler(otel, kayit["giris"], kayit["cikis"], takip)
+    booking, google, trip, harita = linkler(otel, kayit["giris"], kayit["cikis"], takip)
     kisi = f"{takip.get('yetiskin', 2)} yetişkin" + (f" + çocuk ({takip['cocuk_yaslari']})" if takip.get("cocuk_yaslari") else "")
     satirlar = [
-        f"<b>{sira}) 🏨 {otel['ad']}</b>" + (f"  · {otel['yeme']}" if otel.get("yeme") else ""),
+        f"<b>{sira}) 🏨 {otel['ad']}</b>" + (f" – {otel['il']}" if otel.get("il") else "")
+        + (f"  · {otel['yeme']}" if otel.get("yeme") else ""),
     ]
+    if otel.get("sure_dk"):
+        merkez = ((takip.get("kriter") or {}).get("merkez") or {}).get("ad", "merkez")
+        satirlar.append(f"🚗 {merkez}'e araba ile ~{otel['sure_dk']} dk")
     if otel.get("puan"):
         satirlar.append(f"⭐ TripAdvisor puanı: {otel['puan']}/5 ({otel.get('yorum') or 0} yorum)")
     satirlar += [
@@ -355,7 +363,8 @@ def secenek_metni(sira, otel, kayit, takip):
         f"💰 <b>Gecelik {tl(kayit['gece_tl'])}</b> · toplam {tl(kayit['toplam_tl'])}  ({euro(kayit['gece_eur'])}/gece)",
         f"🏷️ En ucuz: {kayit['site']}" + (f"  ·  diğerleri: {kayit['diger']}" if kayit.get("diger") else ""),
         f"🎯 Eşik: {tl(takip['esik'])} ({'gecelik' if takip.get('esik_turu', 'gece') == 'gece' else 'toplam'})",
-        f'🔗 <a href="{booking}">Booking</a>  |  <a href="{google}">Google Otel</a>  |  <a href="{trip}">TripAdvisor</a>',
+        f'🔗 <a href="{booking}">Booking</a>  |  <a href="{google}">Google Otel</a>  |  '
+        f'<a href="{harita}">Haritada gör</a>  |  <a href="{trip}">TripAdvisor</a>',
     ]
     return "\n".join(satirlar)
 
@@ -437,6 +446,7 @@ def main():
                 "diger": ", ".join(f"{s} {euro(f * oda)}" for s, f in fiyatlar[1:4]),
                 "zaman": simdi.isoformat(), "ad": otel["ad"], "puan": otel.get("puan"),
                 "yorum": otel.get("yorum"), "yeme": otel.get("yeme"), "url": otel.get("url"),
+                "il": otel.get("il"), "sure_dk": otel.get("sure_dk"),
             }
             esik_degeri = kayit["gece_tl"] if takip.get("esik_turu", "gece") == "gece" else kayit["toplam_tl"]
             kayit["esik_altinda"] = esik_degeri <= float(takip["esik"])
@@ -462,7 +472,7 @@ def main():
             yeni.append((bildirim_anahtari, anahtar, kayit))
         yeni = yeni[: int(takip.get("max_secenek", 10))]
         if yeni:
-            bloklar = [secenek_metni(i, dict(anahtar=a, **{k: v for k, v in k_.items() if k in ("ad", "puan", "yorum", "yeme", "url")}),
+            bloklar = [secenek_metni(i, dict(anahtar=a, **{k: v for k, v in k_.items() if k in ("ad", "puan", "yorum", "yeme", "url", "il", "sure_dk")}),
                                      k_, takip) for i, (_, a, k_) in enumerate(yeni, 1)]
             konu = (f"🏨 {takip.get('ad')}: {len(yeni)} otel uygun fiyatta" if len(yeni) > 1
                     else f"🏨 Uygun otel: {yeni[0][2]['ad']} – gecelik {tl(yeni[0][2]['gece_tl'])}")

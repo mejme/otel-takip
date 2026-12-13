@@ -1,0 +1,10 @@
+{
+  "bildirim": {
+    "eposta": true,
+    "telegram": false
+  },
+  "tur_aralik_dk": 30,
+  "tur_istek_butcesi": 40,
+  "tekrar_bildirim_saat": 24,
+  "takipler": []
+}

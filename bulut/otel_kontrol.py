@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-OTEL TAKİP - BULUT TARAFI (v2)
+OTEL TAKİP - BULUT TARAFI (v3)
 ==============================
+v3: mesajda otelin yıldızı (OpenStreetMap'ten eşleştirilen) da yazar.
 v2: mesajda il, merkeze araba süresi ve Google Haritalar linki; panelde isimle / kriterle seçilen oteller.
 
 GitHub Actions üzerinde düzenli aralıklarla çalışır (PC kapalı olsa bile).
@@ -32,7 +33,7 @@ from urllib.parse import quote
 
 import requests
 
-SURUM = 2   # Panel bu sayıya bakarak buluttaki kodun güncel olup olmadığını anlar
+SURUM = 3   # Panel bu sayıya bakarak buluttaki kodun güncel olup olmadığını anlar
 
 # ---------------------------------------------------------------------------
 # DOSYA YOLLARI
@@ -356,8 +357,10 @@ def secenek_metni(sira, otel, kayit, takip):
     if otel.get("sure_dk"):
         merkez = ((takip.get("kriter") or {}).get("merkez") or {}).get("ad", "merkez")
         satirlar.append(f"🚗 {merkez}'e araba ile ~{otel['sure_dk']} dk")
+    if otel.get("yildiz"):
+        satirlar.append(f"{'⭐' * int(otel['yildiz'])} {int(otel['yildiz'])} yıldızlı otel")
     if otel.get("puan"):
-        satirlar.append(f"⭐ TripAdvisor puanı: {otel['puan']}/5 ({otel.get('yorum') or 0} yorum)")
+        satirlar.append(f"👍 TripAdvisor puanı: {otel['puan']}/5 ({otel.get('yorum') or 0} yorum)")
     satirlar += [
         f"📅 {g:%d.%m.%Y} {GUN_ADLARI[g.weekday()]} → {c:%d.%m.%Y} {GUN_ADLARI[c.weekday()]}  ({kayit['gece']} gece, {kisi})",
         f"💰 <b>Gecelik {tl(kayit['gece_tl'])}</b> · toplam {tl(kayit['toplam_tl'])}  ({euro(kayit['gece_eur'])}/gece)",
@@ -446,7 +449,7 @@ def main():
                 "diger": ", ".join(f"{s} {euro(f * oda)}" for s, f in fiyatlar[1:4]),
                 "zaman": simdi.isoformat(), "ad": otel["ad"], "puan": otel.get("puan"),
                 "yorum": otel.get("yorum"), "yeme": otel.get("yeme"), "url": otel.get("url"),
-                "il": otel.get("il"), "sure_dk": otel.get("sure_dk"),
+                "il": otel.get("il"), "sure_dk": otel.get("sure_dk"), "yildiz": otel.get("yildiz"),
             }
             esik_degeri = kayit["gece_tl"] if takip.get("esik_turu", "gece") == "gece" else kayit["toplam_tl"]
             kayit["esik_altinda"] = esik_degeri <= float(takip["esik"])
@@ -472,7 +475,7 @@ def main():
             yeni.append((bildirim_anahtari, anahtar, kayit))
         yeni = yeni[: int(takip.get("max_secenek", 10))]
         if yeni:
-            bloklar = [secenek_metni(i, dict(anahtar=a, **{k: v for k, v in k_.items() if k in ("ad", "puan", "yorum", "yeme", "url", "il", "sure_dk")}),
+            bloklar = [secenek_metni(i, dict(anahtar=a, **{k: v for k, v in k_.items() if k in ("ad", "puan", "yorum", "yeme", "url", "il", "sure_dk", "yildiz")}),
                                      k_, takip) for i, (_, a, k_) in enumerate(yeni, 1)]
             konu = (f"🏨 {takip.get('ad')}: {len(yeni)} otel uygun fiyatta" if len(yeni) > 1
                     else f"🏨 Uygun otel: {yeni[0][2]['ad']} – gecelik {tl(yeni[0][2]['gece_tl'])}")
